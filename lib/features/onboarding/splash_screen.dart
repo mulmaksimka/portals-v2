@@ -1,29 +1,49 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/storage/profile_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../worlds/world_map_screen.dart';
+import 'onboarding_intro_screen.dart';
 
-/// Стартовая заставка: короткая сцена с названием игры,
-/// затем переход на карту миров.
-class SplashScreen extends StatefulWidget {
+/// Стартовая заставка: короткая сцена с названием игры, затем переход
+/// на портал-квест (если тест ещё не пройден) или на карту миров.
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
+  Timer? _timer;
+
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (BuildContext context) => const WorldMapScreen(),
-        ),
-      );
-    });
+    _timer = Timer(const Duration(seconds: 2), _goToNextScreen);
+  }
+
+  @override
+  void dispose() {
+    // Отменяем таймер при уходе с экрана: без этого в тестах висят
+    // «незавершённые таймеры», а в приложении — лишние будильники.
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _goToNextScreen() {
+    if (!mounted) return;
+    final bool done = ref.read(profileStoreProvider).placementDone;
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            done ? const WorldMapScreen() : const OnboardingIntroScreen(),
+      ),
+    );
   }
 
   @override
